@@ -102,6 +102,8 @@ target_sources(app
     openrtx/src/rtx/rtx.cpp
     openrtx/src/rtx/OpMode_FM.cpp
     openrtx/src/rtx/OpMode_M17.cpp
+    openrtx/src/rtx/OpMode_APRS.cpp
+    openrtx/src/protocols/APRS/APRSModulator.cpp
     openrtx/src/protocols/M17/M17DSP.cpp
     openrtx/src/protocols/M17/M17Golay.cpp
     openrtx/src/protocols/M17/M17Callsign.cpp

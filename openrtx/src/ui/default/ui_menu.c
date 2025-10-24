@@ -1256,6 +1256,11 @@ bool _ui_drawMacroMenu(ui_state_t* ui_state)
             gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "          M17");
             break;
 #endif
+#ifdef CONFIG_APRS
+        case OPMODE_APRS:
+            gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER, color_white, "        APRS");
+            break;
+#endif
     }
 
     gfx_print(pos_2, layout.top_font, TEXT_ALIGN_CENTER,

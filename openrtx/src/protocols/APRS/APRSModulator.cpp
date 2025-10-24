@@ -1,36 +1,19 @@
-#include "core/audio_path.h"
-#include "core/audio_stream.h"
-#include <cstdint>
-#include <memory>
-#include <array>
+#include <new>
+#include <cstddef>
+#include <cstring>
+#include <cmath>
+#include "protocols/APRS/APRSModulator.hpp"
 
-class APRSModulator {
-private:
-    static constexpr size_t APRS_SYMBOL_RATE = 1200;
-    static constexpr size_t APRS_MAX_FRAME_SIZE = 256 * 8; // in bits
+#if defined(PLATFORM_LINUX)
+#include <stdio.h>
+#endif
 
-    static constexpr size_t APRS_TX_SAMPLE_RATE = 16000;
-    static constexpr size_t APRS_FRAME_SAMPLES = (APRS_MAX_FRAME_SIZE * APRS_TX_SAMPLE_RATE) / APRS_SYMBOL_RATE;
+using namespace APRS;
 
-    std::unique_ptr<stream_sample_t[]> baseband_buffer;
-    streamId outStream;
-    pathId outPath;
-    bool txRunning;
-public:
-    APRSModulator();
-    ~APRSModulator();
-
-    void init();
-    void terminate();
-
-    bool start();
-    void stop();
-
-    void sendFrame(const std::array<uint8_t, 256>& frame);
-};
 
 APRSModulator::APRSModulator()
 {
+
 }
 
 APRSModulator::~APRSModulator()
@@ -40,19 +23,24 @@ APRSModulator::~APRSModulator()
 
 void APRSModulator::init()
 {
-    baseband_buffer = std::make_unique< stream_sample_t[] >(APRS_FRAME_SAMPLES);
+    baseband_buffer = std::make_unique< stream_sample_t[] >(2 * APRS_TX_CHUNK_SAMPLES);
+    idleBuffer      = baseband_buffer.get();
     txRunning       = false;
 }
 
 void APRSModulator::terminate()
 {
+    // Terminate an ongoing stream, if present
     if(txRunning)
     {
         audioStream_terminate(outStream);
         txRunning = false;
     }
 
+    // Always ensure that outgoing audio path is closed
     audioPath_release(outPath);
+
+    // Deallocate memory.
     baseband_buffer.reset();
 }
 
@@ -67,16 +55,45 @@ bool APRSModulator::start()
         return false;
 
     outStream = audioStream_start(outPath, baseband_buffer.get(),
-                                  APRS_FRAME_SAMPLES, APRS_TX_SAMPLE_RATE,
-                                  STREAM_OUTPUT | BUF_LINEAR);
+                                  2*APRS_TX_CHUNK_SAMPLES, APRS_TX_SAMPLE_RATE,
+                                  STREAM_OUTPUT | BUF_CIRC_DOUBLE);
+
     if(outStream < 0)
         return false;
 
+    idleBuffer = outputStream_getIdleBuffer(outStream);
     #endif
 
     txRunning = true;
+    phase = 0.0f;
 
     return true;
+}
+
+void APRSModulator::sendFrame(const chunk_t& chunk, uint8_t bitLength)
+{
+    size_t sampleIndex = 0;
+
+    for(uint32_t bit = 0; bit < bitLength; ++bit)
+    {
+        const uint8_t b = (chunk[bit / 8] >> (bit % 8)) & 0x1;
+        const float phaseInc = b ? APRS_MARK_PHASE_INC : APRS_SPACE_PHASE_INC;
+
+        for(size_t s = 0; s < APRS_TX_SAMPLES_PER_SYMBOL; ++s)
+        {
+            idleBuffer[sampleIndex++] = sinf(phase) * INT16_MAX;
+            phase += phaseInc;
+
+            if(phase >= 2 * PI) 
+                phase -= 2 * PI;
+        }
+    }
+
+    // If the chunk produced fewer samples than the buffer, zero the rest
+    while(sampleIndex < APRS_TX_CHUNK_SAMPLES)
+        idleBuffer[sampleIndex++] = 0;
+
+    sendBaseband();
 }
 
 void APRSModulator::stop()
@@ -86,14 +103,31 @@ void APRSModulator::stop()
 
     audioStream_stop(outStream);
     txRunning  = false;
+    idleBuffer = baseband_buffer.get();
     audioPath_release(outPath);
 }
 
-void APRSModulator::sendFrame(const std::array<uint8_t, 256>& frame)
+#ifndef PLATFORM_LINUX
+void APRSModulator::sendBaseband()
 {
-    // Fill baseband buffer with increasing sample values for testing
-    for(size_t i = 0; i < APRS_FRAME_SAMPLES; i++)
-        baseband_buffer[i] = i;
+    if(txRunning == false) return;
+    if(audioPath_getStatus(outPath) != PATH_OPEN) return;
 
-    outputStream_sync(outStream, false);
+    // Transmission is ongoing, syncronise with stream end before proceeding
+    outputStream_sync(outStream, true);
+    idleBuffer = outputStream_getIdleBuffer(outStream);
 }
+#else
+void APRSModulator::sendBaseband()
+{
+    FILE *outfile = fopen("/tmp/APRS_output.raw", "ab");
+
+    for(size_t i = 0; i < APRS_TX_CHUNK_SAMPLES; i++)
+    {
+        auto s = idleBuffer[i];
+        fwrite(&s, sizeof(s), 1, outfile);
+    }
+
+    fclose(outfile);
+}
+#endif
