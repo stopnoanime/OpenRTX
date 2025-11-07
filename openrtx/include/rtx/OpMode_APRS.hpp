@@ -17,7 +17,6 @@ public:
     virtual opmode getID() override { return OPMODE_APRS; }
 
 private:
-    bool startTx;
     APRS::APRSModulator modulator;
 };
 
