@@ -21,18 +21,27 @@ OpMode_APRS::~OpMode_APRS()
 void OpMode_APRS::enable()
 {
     modulator.init();
-    platform_ledOn(GREEN);
+    txRunning = false;
 }
 
 void OpMode_APRS::disable()
 {
     modulator.terminate();
-    platform_ledOff(GREEN);
+    txRunning = false;
 }
 
 void OpMode_APRS::update(rtxStatus_t *const status, const bool /*newCfg*/)
 {
     if (platform_getPttStatus() && (status->txDisable == 0)) {
+        txRunning = true;
+    }
+
+    if (txRunning) {
+        uint8_t frame[] = { 0xa6, 0xa2, 0x72, 0x84, 0x40, 0x40, 0xe0, 0xa6,
+                            0xa2, 0x72, 0x84, 0x40, 0x40, 0x61, 0x03, 0xf0,
+                            0x68, 0x65, 0x6c, 0x6c, 0x6f, 0xd1, 0xd0 };
+        frame_state_t state;
+
         if (status->opStatus != TX) {
             radio_enableTx();
 
@@ -40,20 +49,24 @@ void OpMode_APRS::update(rtxStatus_t *const status, const bool /*newCfg*/)
                 status->opStatus = TX;
                 platform_ledOn(RED);
             }
+
+            state.frame = frame;
+            state.frame_size = sizeof(frame);
+            state.start_flags = 4;
+            state.end_flags = 4;
+            state.byte_index = 0;
+            state.bit_stuffing_counter = 0;
         }
 
-        APRS::chunk_t chunk{ 0x01, 0x12, 0x34, 0x55, 0xEE, 0xFF, 0x00, 0xAB,
-                             0xCD, 0xEF, 0x99, 0x88, 0x77, 0x66, 0x55, 0x44,
-                             0x33, 0x22, 0x11, 0x00, 0xAA, 0xBB, 0xCC, 0xDD };
-        modulator.sendFrame(chunk, APRS_CHUNK_SYMBOLS);
-    } else {
-        if (status->opStatus == TX) {
+        if (modulator.sendFrame(state)) {
+            txRunning = false;
             modulator.stop();
             status->opStatus = OFF;
             platform_ledOff(RED);
             radio_disableRtx();
+            sleepFor(0u, 500u);
         }
+    } else {
+        sleepFor(0u, 30u);
     }
-
-    sleepFor(0u, 30u);
 }
