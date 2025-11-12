@@ -1,7 +1,10 @@
 #ifndef OPMODE_APRS_H
 #define OPMODE_APRS_H
 
-#include "protocols/APRS/APRSModulator.hpp"
+#include "protocols/APRS/APRSConstants.hpp"
+#include "protocols/AX25/AX25Frame.hpp"
+#include "protocols/AX25/AX25Encoder.hpp"
+#include "protocols/AX25/AX25Modulator.hpp"
 #include "OpMode.hpp"
 #include "rtx/rtx.h"
 
@@ -19,7 +22,9 @@ public:
     }
 
 private:
-    APRS::APRSModulator modulator;
+    std::unique_ptr<AX25::AX25Frame> frame;
+    std::unique_ptr<AX25::AX25Encoder> encoder;
+    AX25::AX25Modulator modulator;
     bool txRunning = false;
 };
 

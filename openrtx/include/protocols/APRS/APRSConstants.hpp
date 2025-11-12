@@ -1,35 +1,18 @@
 #ifndef APRS_CONSTANTS_H
 #define APRS_CONSTANTS_H
 
-#include <cstdint>
-#include <cstddef>
-#include <array>
-
 #ifndef __cplusplus
 #error This header is C++ only!
 #endif
 
+#include <cstddef>
+#include "protocols/AX25/AX25Callsign.hpp"
+
 namespace APRS
 {
 
-static constexpr size_t APRS_SYMBOL_RATE = 1200;
-
-static constexpr size_t APRS_TX_CHUNK_SYMBOLS = 64;
-static constexpr size_t APRS_TX_SAMPLE_RATE = 12000;
-
-static constexpr size_t APRS_TX_SAMPLES_PER_SYMBOL =
-    APRS_TX_SAMPLE_RATE / APRS_SYMBOL_RATE;
-static constexpr size_t APRS_TX_CHUNK_SAMPLES =
-    APRS_TX_SAMPLES_PER_SYMBOL * APRS_TX_CHUNK_SYMBOLS;
-
-static constexpr float APRS_MARK_FREQ = 1200.0f;
-static constexpr float APRS_SPACE_FREQ = 2200.0f;
-
-static constexpr float PI = 3.141592f;
-static constexpr float APRS_MARK_PHASE_INC =
-    2.0f * PI * APRS_MARK_FREQ / APRS_TX_SAMPLE_RATE;
-static constexpr float APRS_SPACE_PHASE_INC =
-    2.0f * PI * APRS_SPACE_FREQ / APRS_TX_SAMPLE_RATE;
+static constexpr size_t CONTROL_FIELD = 0x03;
+static constexpr size_t PID_FIELD = 0xF0;
 
 } // namespace APRS
 

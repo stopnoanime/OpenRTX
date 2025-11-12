@@ -1,5 +1,5 @@
-#ifndef APRS_MODULATOR_H
-#define APRS_MODULATOR_H
+#ifndef AX25_MODULATOR_H
+#define AX25_MODULATOR_H
 
 #ifndef __cplusplus
 #error This header is C++ only!
@@ -7,40 +7,21 @@
 
 #include "core/audio_stream.h"
 #include "core/audio_path.h"
-#include "protocols/APRS/APRSConstants.hpp"
+#include "protocols/AX25/AX25Encoder.hpp"
+#include "protocols/AX25/AX25Constants.hpp"
 
 #include <cstdint>
 #include <memory>
 #include <array>
 
-namespace APRS
+namespace AX25
 {
 
-struct frame_state_t {
-    uint8_t *frame;
-    uint16_t frame_size;
-    uint8_t start_flags;
-    uint8_t end_flags;
-
-    uint8_t byte_index;
-    uint8_t bit_stuffing_counter;
-    bool symbol;
-};
-
-/**
- * Modulator device for APRS protocol.
- */
-class APRSModulator {
+class AX25Modulator {
 public:
-    /**
-     * Constructor.
-     */
-    APRSModulator();
+    AX25Modulator();
 
-    /**
-     * Destructor.
-     */
-    ~APRSModulator();
+    ~AX25Modulator();
 
     /**
      * Allocate buffers for baseband audio generation and initialise modulator.
@@ -60,12 +41,12 @@ public:
     bool start();
 
     /**
-     * Sends chunk of a APRS frame.
+     * Sends chunk of a AX25 frame.
      * 
-     * @param state Frame state that is maintained between calls.
+     * @param encoder The AX25 encoder for the frame to send.
      * @return true if the frame transmission has been completed.
      */
-    bool sendFrame(frame_state_t &state);
+    bool sendFrameChunk(AX25Encoder &encoder);
 
     /**
      * Terminate baseband transmission.
@@ -73,11 +54,6 @@ public:
     void stop();
 
 private:
-    /**
-     * Get next bit for the frame, handling bit stuffing and flags.
-     */
-    bool getNextBit(frame_state_t &state, bool &wasFinal);
-
     /**
      * Write a symbol to the baseband buffer.
      */
@@ -95,8 +71,19 @@ private:
     pathId outPath;              ///< Baseband output path ID.
     bool txRunning;              ///< Transmission running.
     float phase;                 ///< Current phase for modulation.
+
+    static constexpr size_t TX_SAMPLES_PER_SYMBOL =
+        TX_SAMPLE_RATE / SYMBOL_RATE;
+    static constexpr size_t TX_CHUNK_SAMPLES =
+        TX_SAMPLES_PER_SYMBOL * TX_CHUNK_SYMBOLS;
+
+    static constexpr float PI = 3.141592f;
+    static constexpr float MARK_PHASE_INC =
+        2.0f * PI * MARK_FREQ / TX_SAMPLE_RATE;
+    static constexpr float SPACE_PHASE_INC =
+        2.0f * PI * SPACE_FREQ / TX_SAMPLE_RATE;
 };
 
-} /* APRS */
+} /* AX25 */
 
-#endif /* APRS_MODULATOR_H */
+#endif /* AX25_MODULATOR_H */
