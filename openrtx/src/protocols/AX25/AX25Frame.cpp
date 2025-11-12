@@ -4,7 +4,7 @@ using namespace AX25;
 
 AX25Frame::AX25Frame(const callsign_t &destination, const callsign_t &source,
                      const std::vector<callsign_t> &repeaters, uint8_t control,
-                     uint8_t pid, const uint8_t *payload, size_t payload_size)
+                     uint8_t pid, const char *payload, size_t payload_size)
 {
     data.insert(data.end(), destination.begin(), destination.end());
     data.insert(data.end(), source.begin(), source.end());
